@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Marcellus&family=Questrial&display=swap" rel="stylesheet">
 <style>
-/* Portal do Cliente — Versão 12 (19/11/2026) — v11 com as opções de alteração logo abaixo do botão "Alteração". Anterior: Versão 11 (19/11/2026) — v10 com páginas reorganizadas (contato / tipo / empresa / local / sócios / documentos / revisar), CNPJ não obrigatório, alteração de forma de atuação e "outros". Anterior: Versão 10 (16/11/2026) — v9 + documento "Comprovante Endereço da Empresa" em todos os processos. Anterior: Versão 9 — v8 com o horário de funcionamento preenchido "das xx às xx" em vez de opções — PROTÓTIPO: nada é enviado para lugar nenhum */
+/* Portal do Cliente — Versão 13 (02/12/2026) — v12 + cópia da ficha em Word (.docx) para leitura na pasta do Drive. Anterior: Versão 12 (19/11/2026) — v11 com as opções de alteração logo abaixo do botão "Alteração". Anterior: Versão 11 (19/11/2026) — v10 com páginas reorganizadas (contato / tipo / empresa / local / sócios / documentos / revisar), CNPJ não obrigatório, alteração de forma de atuação e "outros". Anterior: Versão 10 (16/11/2026) — v9 + documento "Comprovante Endereço da Empresa" em todos os processos. Anterior: Versão 9 — v8 com o horário de funcionamento preenchido "das xx às xx" em vez de opções — PROTÓTIPO: nada é enviado para lugar nenhum */
 :root{
   /* Paleta A Contadora: #DEA093 #BC857A #724C48 #212121 #F7F7F7 */
   --paper:#F7F7F7; --raised:rgba(255,255,255,.72); --ink:#212121; --soft:#5E5452; --pine:#724C48; --pine-l:#BC857A; --rose:#DEA093; --tint:#FBF1EE;
@@ -95,7 +95,7 @@ button.link{background:none;border:none;color:var(--stamp);font:inherit;font-siz
 </div></header>
 <div class="wrap">
   <div id="app"></div>
-  <div class="rodape-ver">Portal do Cliente — Versão 12</div>
+  <div class="rodape-ver">Portal do Cliente — Versão 13</div>
 </div>
 <div class="nav" id="nav"><div class="in">
   <button class="btn sec" id="bVoltar">Voltar</button>
@@ -417,7 +417,7 @@ function montarFicha(){
   if(t==="alteracao"&&e.alteracoes.includes("outros")&&e.alteracao_outros) obs.push("Outra alteração pedida: "+e.alteracao_outros);
   if(S.obs) obs.push("Observação do cliente: "+S.obs);
   return {
-    formato:"ficha-portal-cliente", versao_portal:12,
+    formato:"ficha-portal-cliente", versao_portal:13,
     enviado_em:new Date().toISOString(),
     tipo: t==="abertura_filial"||t==="extincao_filial"? t : t,
     tipo_extrator: t==="abertura_filial"?"abertura":t==="extincao_filial"?"baixa":t,
@@ -447,6 +447,64 @@ function tela4(){
 function telaFim(){
   return `<div class="ok-big"><div class="ic">✓</div><h1>Recebido!</h1><p class="lead">O escritório vai conferir seus dados e documentos e falar com você se faltar alguma coisa.</p></div>
   <div style="text-align:center"><button class="btn sec" id="recomecar">Enviar outro processo</button></div>`;
+}
+
+// ===== Ficha em Word (.docx) para a Valéria ler no Drive =====
+// O nome começa com "_" para o extrator não tratar este arquivo como documento do cliente.
+function secoesFicha(f){
+  const e=f.data.empresa, alt=e.alteracoes||[], t=f.tipo, sec=[];
+  const add=(titulo,linhas)=>{const l=linhas.filter(x=>x[1]!==undefined&&x[1]!==null&&String(x[1]).trim()!=="");if(l.length)sec.push({titulo,linhas:l});};
+  const sn=v=>v===true?"Sim":v===false?"":v;
+  add("Processo",[["Tipo de processo",TIPOS[t]?.label||t],
+    ["O que vai mudar",alt.map(k=>k==="outros"&&e.alteracao_outros?"Outros: "+e.alteracao_outros:(TIPOS_ALTERACAO.find(a=>a.key===k)?.label||k)).join(", ")],
+    ["Explicação do cliente",e.tipo_alteracao],["Enviado em",new Date(f.enviado_em).toLocaleString("pt-BR")]]);
+  add("Quem enviou",[["Nome",f.contato.nome],["WhatsApp",f.contato.telefone],["E-mail",f.contato.email]]);
+  add("Empresa",[["CNPJ",e.cnpj],[t==="abertura"?"Nome pretendido (1ª opção)":"Razão social",e.razao_social],["Nome fantasia",e.nome_fantasia],
+    ["Natureza jurídica",e.natureza_juridica],["Capital social",e.capital_social],["Porte",e.porte],["Estabelecida",e.estabelecida],
+    ["Simples Nacional",[e.optante_simples,e.regime_simples].filter(Boolean).join(" · ")],["Telefone da empresa",e.telefone],["E-mail da empresa",e.email],
+    ["Motivo do encerramento",e.motivo_baixa],["Data de encerramento",e.data_encerramento]]);
+  add("Novos dados (alteração)",[["Nova razão social",e.novos.razao_social],["Novo nome fantasia",e.novos.nome_fantasia],["Novo capital social",e.novos.capital_social],
+    ["Novo porte",e.novos.porte],["Nova natureza jurídica",e.novos.natureza_juridica]]);
+  const atv=[e.atividade_principal,...e.atividades_secundarias].filter(a=>a&&(a.codigo||a.descricao)).map((a,i)=>(i?"":"Principal: ")+[a.codigo,a.descricao].filter(Boolean).join(" "));
+  add("Atividades",[["Atividades",atv.join("\n")],["Objeto social",e.objeto_social],["Novo objeto social",e.novos.objeto_social]]);
+  add(t&&t.endsWith("filial")?"Endereço da filial":"Endereço",[["Endereço",fmtEnd(e.endereco)]]);
+  add("Local de funcionamento",[["Área do local",e.area_estabelecimento&&e.area_estabelecimento+" m²"],["Inscrição estadual",e.inscricao_estadual],
+    ["Tipo de unidade",(e.tipos_unidade||[]).join(", ")],["Forma de atuação",(e.formas_atuacao||[]).join(", ")],
+    ["Horário de funcionamento",e.horario_inicio&&e.horario_fim?`das ${e.horario_inicio} às ${e.horario_fim}`:""],["Dias e horários",e.horario_detalhe]]);
+  f.data.socios.forEach((x,i)=>add((t==="baixa"||(t||"").endsWith("filial")?"Responsável":"Sócio "+(i+1))+(x.nome?" — "+x.nome:""),[
+    ["Situação",x.situacao],["Nome",x.nome],["CPF",x.cpf],["RG",[x.rg,x.orgao_emissor].filter(Boolean).join(" ")],["Nome da mãe",x.filiacao_mae],["Nome do pai",x.filiacao_pai],
+    ["Nacionalidade",x.nome?x.nacionalidade:""],["Estado civil",x.estado_civil],["Regime de bens",x.regime_bens],["Profissão",x.profissao],["Endereço",x.endereco],
+    ["Telefone",x.telefone],["E-mail",x.email],["% de participação",x.participacao],["% que tem hoje",x.participacao_anterior],["Administrador",x.administrador?"Sim":""]]));
+  add("Observações",[["Observações",f.data.observacoes]]);
+  add("Documentos enviados",[["Arquivos",(f.documentos||[]).map(d=>"• "+d.arquivo).join("\n")]]);
+  return sec;
+}
+const CRC_T=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+function crc32(b){let c=0xFFFFFFFF;for(let i=0;i<b.length;i++)c=CRC_T[(c^b[i])&255]^(c>>>8);return (c^0xFFFFFFFF)>>>0}
+function zipar(arqs){ // ZIP sem compressão (o Word aceita normalmente)
+  const enc=new TextEncoder(),partes=[],central=[];let off=0;
+  for(const a of arqs){const nome=enc.encode(a.nome),dados=enc.encode(a.texto),crc=crc32(dados);
+    const h=new DataView(new ArrayBuffer(30));h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,0x0800,true);h.setUint32(14,crc,true);h.setUint32(18,dados.length,true);h.setUint32(22,dados.length,true);h.setUint16(26,nome.length,true);
+    partes.push(new Uint8Array(h.buffer),nome,dados);
+    const c=new DataView(new ArrayBuffer(46));c.setUint32(0,0x02014b50,true);c.setUint16(4,20,true);c.setUint16(6,20,true);c.setUint16(8,0x0800,true);c.setUint32(16,crc,true);c.setUint32(20,dados.length,true);c.setUint32(24,dados.length,true);c.setUint16(28,nome.length,true);c.setUint32(42,off,true);
+    central.push(new Uint8Array(c.buffer),nome);off+=30+nome.length+dados.length;}
+  const tam=central.reduce((s,x)=>s+x.length,0),fim=new DataView(new ArrayBuffer(22));
+  fim.setUint32(0,0x06054b50,true);fim.setUint16(8,arqs.length,true);fim.setUint16(10,arqs.length,true);fim.setUint32(12,tam,true);fim.setUint32(16,off,true);
+  return new Blob([...partes,...central,new Uint8Array(fim.buffer)],{type:"application/vnd.openxmlformats-officedocument.wordprocessingml.document"});
+}
+function fichaDocx(f){
+  const x=v=>String(v).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+  const run=(t,neg,tam)=>`<w:r><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:cs="Arial"/>${neg?"<w:b/>":""}<w:sz w:val="${tam||22}"/></w:rPr>${String(t).split("\n").map((l,i)=>(i?"<w:br/>":"")+`<w:t xml:space="preserve">${x(l)}</w:t>`).join("")}</w:r>`;
+  const par=(conteudo,antes)=>`<w:p><w:pPr><w:spacing w:before="${antes||0}" w:after="80"/></w:pPr>${conteudo}</w:p>`;
+  const e=f.data.empresa;
+  let corpo=par(run("Ficha preenchida pelo cliente — Portal A Contadora",true,28))+par(run((TIPOS[f.tipo]?.label||f.tipo)+(e.razao_social?" — "+e.razao_social:""),true,24));
+  for(const s of secoesFicha(f)){corpo+=par(run(s.titulo.toUpperCase(),true,22),240);for(const [l,v] of s.linhas)corpo+=par(run(l+": ",true)+run(v));}
+  const doc=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${corpo}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr></w:body></w:document>`;
+  return zipar([
+    {nome:"[Content_Types].xml",texto:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>`},
+    {nome:"_rels/.rels",texto:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>`},
+    {nome:"word/document.xml",texto:doc},
+  ]);
 }
 
 // ===== Envio para o Drive =====
@@ -496,6 +554,8 @@ async function enviar(){
       progresso=`Enviando documento ${i+1} de ${prontos.length}…`;render();
       await chamar({acao:"arquivo",pasta:ini.pasta,token:ini.token,nome:prontos[i].nome,tipo:prontos[i].tipo,base64:await lerBase64(prontos[i].blob)});
     }
+    // cópia legível da ficha (se falhar, o envio do cliente continua normalmente)
+    try{await chamar({acao:"arquivo",pasta:ini.pasta,token:ini.token,nome:limpaNome("_Ficha preenchida - "+(ficha.data.empresa.razao_social||ficha.contato.nome||"cliente"))+".docx",tipo:"application/vnd.openxmlformats-officedocument.wordprocessingml.document",base64:await lerBase64(fichaDocx(ficha))});}catch(e){}
     progresso="Finalizando…";render();
     await chamar({acao:"concluir",pasta:ini.pasta,token:ini.token,total:prontos.length});
     fim=true; enviando=false; progresso="";
